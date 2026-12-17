@@ -447,8 +447,8 @@ namespace SMT
         private bool systemNamesStale;
 
         /// <summary>
-        /// All system names in one visual. Laid out when they are first shown or the UI goes idle, whichever comes
-        /// first, so startup doesn't wait for 5,000 text layouts that are hidden until the map is zoomed in.
+        /// Draw names in one visual per region so WPF can skip off-screen regions. Defer text layout
+        /// until the names first become visible or the UI goes idle, whichever comes first.
         /// </summary>
         private void DrawSystemNamesIfStale()
         {
@@ -462,18 +462,21 @@ namespace SMT
 
             double pixelsPerDip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
             CultureInfo ci = CultureInfo.GetCultureInfo("en-us");
-            System.Windows.Media.DrawingVisual namesVisual = new System.Windows.Media.DrawingVisual();
-            using(DrawingContext drawingContext = namesVisual.RenderOpen())
+            foreach(var systems in EM.Systems.GroupBy(sys => sys.Region))
             {
-                foreach(EVEData.System sys in EM.Systems)
+                var nameVisual = new DrawingVisual();
+                using(DrawingContext drawingContext = nameVisual.RenderOpen())
                 {
-                    FormattedText ft = new FormattedText(sys.LocalizedName, ci, FlowDirection.LeftToRight, MainTF, SystemNameTextSize, SystemTextColourBrush, pixelsPerDip);
-                    ft.TextAlignment = TextAlignment.Center;
-                    drawingContext.DrawText(ft, new Point(sys.UniverseX, sys.UniverseY + SystemNameYOffset));
+                    foreach(EVEData.System sys in systems)
+                    {
+                        FormattedText ft = new FormattedText(sys.LocalizedName, ci, FlowDirection.LeftToRight, MainTF, SystemNameTextSize, SystemTextColourBrush, pixelsPerDip);
+                        ft.TextAlignment = TextAlignment.Center;
+                        drawingContext.DrawText(ft, new Point(sys.UniverseX, sys.UniverseY + SystemNameYOffset));
+                    }
                 }
-            }
 
-            VHNames.AddChild(namesVisual, null);
+                VHNames.AddChild(nameVisual);
+            }
         }
 
         /// <summary>
@@ -950,39 +953,43 @@ namespace SMT
                 SysOutlinePen.Freeze();
                 PochvenGatePen.Freeze();
 
-                System.Windows.Media.DrawingVisual gatesDrawingVisual = new System.Windows.Media.DrawingVisual();
-                DrawingContext gatesDrawingContext = gatesDrawingVisual.RenderOpen();
-
-                foreach(GateHelper gh in universeSysLinksCache)
+                // The map data is ordered by region. Grouping by the first endpoint keeps each gate
+                // in one visual, with both endpoints included in its bounds even across regions.
+                foreach(var gates in universeSysLinksCache.GroupBy(gate => gate.from.Region))
                 {
-                    double X1 = gh.from.UniverseX;
-                    double Y1 = gh.from.UniverseY;
-
-                    double X2 = gh.to.UniverseX;
-                    double Y2 = gh.to.UniverseY;
-                    Pen p = GatePen;
-
-                    if(gh.from.ConstellationID != gh.to.ConstellationID)
+                    var gatesDrawingVisual = new DrawingVisual();
+                    using(DrawingContext gatesDrawingContext = gatesDrawingVisual.RenderOpen())
                     {
-                        p = ConstGatePen;
+                        foreach(GateHelper gh in gates)
+                        {
+                            double X1 = gh.from.UniverseX;
+                            double Y1 = gh.from.UniverseY;
+
+                            double X2 = gh.to.UniverseX;
+                            double Y2 = gh.to.UniverseY;
+                            Pen p = GatePen;
+
+                            if(gh.from.ConstellationID != gh.to.ConstellationID)
+                            {
+                                p = ConstGatePen;
+                            }
+
+                            if(gh.from.Region != gh.to.Region)
+                            {
+                                p = RegionGatePen;
+                            }
+
+                            if(gh.from.Region == "Pochven")
+                            {
+                                p = PochvenGatePen;
+                            }
+
+                            gatesDrawingContext.DrawLine(p, new Point(X1, Y1), new Point(X2, Y2));
+                        }
                     }
 
-                    if(gh.from.Region != gh.to.Region)
-                    {
-                        p = RegionGatePen;
-                    }
-
-                    if(gh.from.Region == "Pochven")
-                    {
-                        p = PochvenGatePen;
-                    }
-
-                    gatesDrawingContext.DrawLine(p, new Point(X1, Y1), new Point(X2, Y2));
+                    VHLinks.AddChild(gatesDrawingVisual, "link");
                 }
-
-                gatesDrawingContext.Close();
-                //gatesDrawingVisual.CacheMode = new BitmapCache(3);
-                VHLinks.AddChild(gatesDrawingVisual, "link");
                 PerfMetrics.MarkStartup("universe map: gates");
 
                 if(ShowJumpBridges)
@@ -1014,38 +1021,40 @@ namespace SMT
                     VHLinks.AddChild(jbDrawingVisual, "JB");
                 }
 
-                // All systems go into one visual, which is far quicker to build than a visual per system; a right
-                // click finds its system with FindSystemAt.
-                System.Windows.Media.DrawingVisual systemsVisual = new System.Windows.Media.DrawingVisual();
-                using(DrawingContext drawingContext = systemsVisual.RenderOpen())
+                // FindSystemAt handles right clicks independently of the visual grouping.
+                foreach(var systems in EM.Systems.GroupBy(sys => sys.Region))
                 {
-                    foreach(EVEData.System sys in EM.Systems)
+                    var systemsVisual = new DrawingVisual();
+                    using(DrawingContext drawingContext = systemsVisual.RenderOpen())
                     {
-                        double X = sys.UniverseX;
-                        double Z = sys.UniverseY;
+                        foreach(EVEData.System sys in systems)
+                        {
+                            double X = sys.UniverseX;
+                            double Z = sys.UniverseY;
 
-                        Brush sysbrush = SystemColourNullSecBrush;
-                        if(sys.TrueSec >= 0.45)
-                        {
-                            sysbrush = SystemColourHiSecBrush;
-                        }
-                        else if(sys.TrueSec > 0.0)
-                        {
-                            sysbrush = SystemColourLowSecBrush;
-                        }
+                            Brush sysbrush = SystemColourNullSecBrush;
+                            if(sys.TrueSec >= 0.45)
+                            {
+                                sysbrush = SystemColourHiSecBrush;
+                            }
+                            else if(sys.TrueSec > 0.0)
+                            {
+                                sysbrush = SystemColourLowSecBrush;
+                            }
 
-                        if(sys.HasNPCStation)
-                        {
-                            drawingContext.DrawRectangle(sysbrush, SysOutlinePen, new Rect(X - 2, Z - 2, 4, 4));
-                        }
-                        else
-                        {
-                            drawingContext.DrawEllipse(sysbrush, SysOutlinePen, new Point(X, Z), 2, 2);
+                            if(sys.HasNPCStation)
+                            {
+                                drawingContext.DrawRectangle(sysbrush, SysOutlinePen, new Rect(X - 2, Z - 2, 4, 4));
+                            }
+                            else
+                            {
+                                drawingContext.DrawEllipse(sysbrush, SysOutlinePen, new Point(X, Z), 2, 2);
+                            }
                         }
                     }
-                }
 
-                VHSystems.AddChild(systemsVisual, null);
+                    VHSystems.AddChild(systemsVisual);
+                }
                 PerfMetrics.MarkStartup("universe map: systems");
 
                 // The names only show when zoomed in: they are laid out when ApplyZoomBands first shows them, or once
