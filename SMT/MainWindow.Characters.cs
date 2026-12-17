@@ -30,6 +30,8 @@ namespace SMT
 {
     public partial class MainWindow
     {
+        private bool selectingCharacterFromActiveWindow;
+
         private void btn_AddCharacter_Click(object sender, RoutedEventArgs e)
         {
             AddCharacter();
@@ -73,7 +75,7 @@ namespace SMT
                         RegionUC.SelectSystem(lc.Location, true);
 
                         UniverseUC.FollowCharacter = true;
-                        UniverseUC.UpdateActiveCharacter(lc);
+                        UniverseUC.UpdateActiveCharacter(lc, automatic: false);
                     }
                 }
             }
@@ -110,6 +112,7 @@ namespace SMT
 
             EVEManager.RemoveCharacter(lc);
         }
+
         private void CurrentActiveCharacterCombo_Selected(object sender, SelectionChangedEventArgs e)
         {
             if(CurrentActiveCharacterCombo.SelectedIndex == -1)
@@ -135,11 +138,27 @@ namespace SMT
 
                 RegionsViewUC.ActiveCharacter = lc;
                 RegionUC.UpdateActiveCharacter(lc);
-                UniverseUC.UpdateActiveCharacter(lc);
+                UniverseUC.UpdateActiveCharacter(lc, automatic: selectingCharacterFromActiveWindow);
             }
 
             OnCharacterSelectionChanged();
         }
+
+        private void SelectCharacterFromActiveWindow(LocalCharacter lc)
+        {
+            ActiveCharacter = lc;
+            // Setting SelectedItem raises SelectionChanged synchronously, before the next map update.
+            selectingCharacterFromActiveWindow = true;
+            try
+            {
+                CurrentActiveCharacterCombo.SelectedItem = lc;
+            }
+            finally
+            {
+                selectingCharacterFromActiveWindow = false;
+            }
+        }
+
         private void UpdateCharacterSelectionBasedOnActiveWindow()
         {
             string ActiveWindowText = Utils.Misc.GetCaptionOfActiveWindow();
@@ -154,8 +173,7 @@ namespace SMT
                         // this runs every second while an EVE client has focus: switch only when it is another character
                         if(lc != ActiveCharacter)
                         {
-                            ActiveCharacter = lc;
-                            CurrentActiveCharacterCombo.SelectedItem = lc;
+                            SelectCharacterFromActiveWindow(lc);
                             FleetMembersList.ItemsSource = lc.FleetInfo.Members;
                             CollectionViewSource.GetDefaultView(FleetMembersList.ItemsSource).Refresh();
                             lc.FleetUpdatedEvent -= OnFleetMemebersUpdate;

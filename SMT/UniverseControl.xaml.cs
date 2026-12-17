@@ -319,14 +319,14 @@ namespace SMT
 
         public EVEData.LocalCharacter ActiveCharacter { get; set; }
 
-        public void UpdateActiveCharacter(EVEData.LocalCharacter lc)
+        public void UpdateActiveCharacter(EVEData.LocalCharacter lc) => UpdateActiveCharacter(lc, automatic: true);
+
+        internal void UpdateActiveCharacter(EVEData.LocalCharacter lc, bool automatic)
         {
             ActiveCharacter = lc;
 
-            if(FollowCharacterChk.IsChecked.HasValue && (bool)FollowCharacterChk.IsChecked)
-            {
-                CentreMapOnActiveCharacter(automatic: true);
-            }
+            if(FollowCharacterChk.IsChecked == true)
+                CentreMapOnActiveCharacter(automatic);
         }
 
         public EVEData.JumpRoute CapitalRoute { get; set; }
@@ -1611,16 +1611,7 @@ namespace SMT
             EVEData.System s = EM.GetEveSystem(ActiveCharacter.Location);
 
             if(s != null)
-            {
-                // actual
-                double X1 = s.UniverseX;
-                double Y1 = s.UniverseY;
-
-                if(automatic)
-                    MainZoomControl.Follow(X1, Y1);
-                else
-                    MainZoomControl.Show(X1, Y1, MainZoomControl.Zoom);
-            }
+                MainZoomControl.Follow(s.UniverseX, s.UniverseY, automatic);
         }
 
         private void MainZoomControl_ContentDragFinished(object sender, RoutedEventArgs e)

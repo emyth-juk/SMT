@@ -469,7 +469,7 @@ namespace SMT
                                 RegionUC.SelectSystem(lc.Location, true);
 
                                 UniverseUC.FollowCharacter = true;
-                                UniverseUC.UpdateActiveCharacter(lc);
+                                UniverseUC.UpdateActiveCharacter(lc, automatic: false);
                             });
 
                             break;

@@ -376,13 +376,13 @@ namespace SMT.ZoomControl
             TranslateY = ((ActualHeight / 2) * Zoom) - (Y * Zoom);
         }
 
-        internal void Follow(double x, double y)
+        internal void Follow(double x, double y, bool automatic = true)
         {
-            // Let a reset finish. A wheel step can finish at its target centred on the followed system.
-            if(_activeZoomAnimation != null && Mode != ZoomControlModes.Custom)
-                return;
-
-            Show(x, y, _activeZoomAnimation?.To ?? Zoom);
+            // Keep a pending wheel step. Only an explicit selection can interrupt Fit or 1:1.
+            if(Mode == ZoomControlModes.Custom)
+                Show(x, y, _activeZoomAnimation?.To ?? Zoom);
+            else if(!automatic || _activeZoomAnimation == null)
+                Show(x, y, Zoom);
         }
 
         public void ZoomTo(Rect rect) => TryZoomTo(rect);
