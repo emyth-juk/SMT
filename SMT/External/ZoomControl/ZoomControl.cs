@@ -105,7 +105,7 @@ namespace SMT.ZoomControl
         /// </summary>
         private ScaleTransform _scaleTransform;
 
-        private Vector _startTranslate;
+        private Vector? _startTranslate;
 
         private TransformGroup _transformGroup;
 
@@ -217,8 +217,8 @@ namespace SMT.ZoomControl
             }
             set
             {
-                BeginAnimation(TranslateXProperty, null);
                 SetValue(TranslateXProperty, value);
+                BeginAnimation(TranslateXProperty, null);
             }
         }
 
@@ -230,8 +230,8 @@ namespace SMT.ZoomControl
             }
             set
             {
-                BeginAnimation(TranslateYProperty, null);
                 SetValue(TranslateYProperty, value);
+                BeginAnimation(TranslateYProperty, null);
             }
         }
 
@@ -688,7 +688,7 @@ namespace SMT.ZoomControl
                 return;
 
             _mouseDownPos = e.GetPosition(this);
-            _startTranslate = new Vector(TranslateX, TranslateY);
+            _startTranslate = null;
             Mouse.Capture(this);
             PreviewMouseMove += ZoomControl_PreviewMouseMove;
         }
@@ -722,6 +722,7 @@ namespace SMT.ZoomControl
                     return;
 
                 case ZoomViewModifierMode.Pan:
+                    dragged = _startTranslate.HasValue;
                     break;
 
                 case ZoomViewModifierMode.ZoomIn:
@@ -787,7 +788,19 @@ namespace SMT.ZoomControl
                     return;
 
                 case ZoomViewModifierMode.Pan:
-                    var translate = _startTranslate + (e.GetPosition(this) - _mouseDownPos);
+                    var offset = e.GetPosition(this) - _mouseDownPos;
+                    if(!_startTranslate.HasValue)
+                    {
+                        if(offset.X == 0 && offset.Y == 0)
+                            break;
+
+                        // A reset can advance between mouse down and the first movement.
+                        if(_activeZoomAnimation != null)
+                            SetManualZoom(Zoom);
+                        _startTranslate = new Vector(TranslateX, TranslateY);
+                    }
+
+                    var translate = _startTranslate.Value + offset;
                     TranslateX = translate.X;
                     TranslateY = translate.Y;
                     break;
