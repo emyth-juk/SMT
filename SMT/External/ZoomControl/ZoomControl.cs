@@ -385,16 +385,23 @@ namespace SMT.ZoomControl
             Show(x, y, _activeZoomAnimation?.To ?? Zoom);
         }
 
-        public void ZoomTo(Rect rect)
+        public void ZoomTo(Rect rect) => TryZoomTo(rect);
+
+        private bool TryZoomTo(Rect rect)
         {
+            ZoomBox = new Rect();
+            // An Alt-click has no extent. A one-axis drag still defines a zoom along that axis.
+            if(rect.IsEmpty || (rect.Width == 0 && rect.Height == 0))
+                return false;
+
             var deltaZoom = Math.Min(
-                ActualWidth / rect.Width,
-                ActualHeight / rect.Height);
+                rect.Width > 0 ? ActualWidth / rect.Width : double.PositiveInfinity,
+                rect.Height > 0 ? ActualHeight / rect.Height : double.PositiveInfinity);
 
             var startHandlePosition = new Point(rect.X + rect.Width / 2, rect.Y + rect.Height / 2);
 
             DoZoom(deltaZoom, OrigoPosition, startHandlePosition, OrigoPosition);
-            ZoomBox = new Rect();
+            return true;
         }
 
         public void ZoomToFill()
@@ -708,6 +715,7 @@ namespace SMT.ZoomControl
 
         private void ZoomControl_MouseUp(object sender, MouseButtonEventArgs e)
         {
+            bool dragged = true;
             switch(ModifierMode)
             {
                 case ZoomViewModifierMode.None:
@@ -723,7 +731,7 @@ namespace SMT.ZoomControl
                     break;
 
                 case ZoomViewModifierMode.ZoomBox:
-                    ZoomTo(ZoomBox);
+                    dragged = TryZoomTo(ZoomBox);
                     break;
 
                 default:
@@ -734,8 +742,8 @@ namespace SMT.ZoomControl
             PreviewMouseMove -= ZoomControl_PreviewMouseMove;
             ReleaseMouseCapture();
 
-            RoutedEventArgs newEventArgs = new RoutedEventArgs(ContentDragFinishedEvent);
-            RaiseEvent(newEventArgs);
+            if(dragged)
+                RaiseEvent(new RoutedEventArgs(ContentDragFinishedEvent));
         }
 
         private void ZoomControl_MouseWheel(object sender, MouseWheelEventArgs e)
