@@ -1090,7 +1090,7 @@ namespace SMT
                 {
                     if(MainZoomControl.Mode == ZoomControl.ZoomControlModes.Custom && MapConf.FollowOnZoom)
                     {
-                        MainZoomControl.Show(kvp.Value.Layout.X, kvp.Value.Layout.Y, MainZoomControl.Zoom);
+                        MainZoomControl.Follow(kvp.Value.Layout.X, kvp.Value.Layout.Y);
                     }
 
                     // set first: the dropdown's SelectionChanged would otherwise select and redraw a second time

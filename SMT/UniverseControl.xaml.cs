@@ -325,7 +325,7 @@ namespace SMT
 
             if(FollowCharacterChk.IsChecked.HasValue && (bool)FollowCharacterChk.IsChecked)
             {
-                CentreMapOnActiveCharacter();
+                CentreMapOnActiveCharacter(automatic: true);
             }
         }
 
@@ -669,7 +669,7 @@ namespace SMT
 
             if(FollowCharacterChk.IsChecked.HasValue && (bool)FollowCharacterChk.IsChecked)
             {
-                CentreMapOnActiveCharacter();
+                CentreMapOnActiveCharacter(automatic: true);
             }
             ReDrawMap(false, false, true);
         }
@@ -1601,7 +1601,7 @@ namespace SMT
             CentreMapOnActiveCharacter();
         }
 
-        private void CentreMapOnActiveCharacter()
+        private void CentreMapOnActiveCharacter(bool automatic = false)
         {
             if(ActiveCharacter == null || string.IsNullOrEmpty(ActiveCharacter.Location))
             {
@@ -1616,7 +1616,10 @@ namespace SMT
                 double X1 = s.UniverseX;
                 double Y1 = s.UniverseY;
 
-                MainZoomControl.Show(X1, Y1, MainZoomControl.Zoom);
+                if(automatic)
+                    MainZoomControl.Follow(X1, Y1);
+                else
+                    MainZoomControl.Show(X1, Y1, MainZoomControl.Zoom);
             }
         }
 
